@@ -81,7 +81,8 @@ def _log(payslip, status, recipient, subject="", rfc_id="", provider_id="", erro
 def send_payslip(service, payslip_id):
     """Returns SENT | FAILED | REVIEW | FILE_NOT_FOUND | SKIPPED. Raises QuotaStop."""
     with transaction.atomic():
-        p = (Payslip.objects.select_for_update().select_related("employee", "payroll_run__company").get(pk=payslip_id))
+        p = (Payslip.objects.select_for_update(of=("self",))
+             .select_related("employee", "payroll_run__company").get(pk=payslip_id))
         if (p.email_status != ES.PENDING or not p.approved or p.employee is None
                 or p.matching_status != Payslip.MatchStatus.MATCHED or p.needs_manual_split):
             return "SKIPPED"
