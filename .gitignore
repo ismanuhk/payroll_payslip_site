@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+!.env.local.example
+secrets/*
+!secrets/.gitkeep
+private_storage/
+db.sqlite3
+*.sqlite3
+__pycache__/
+*.pyc
+staticfiles/
+.venv*/

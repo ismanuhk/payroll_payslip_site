@@ -1,0 +1,71 @@
+{% extends "payroll/base.html" %}
+{% load payroll_extras %}
+{% block content %}
+<a href="{% url 'run_detail' run.pk %}">&larr; {{ run.label }}</a>
+<div class="row g-4 mt-1">
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-3"><div class="card-header fw-bold">Preview before sending</div>
+      <table class="table table-sm mb-0">
+        <tr><th>Employee ID (from PDF)</th><td>{{ p.extracted_employee_id|default:"-" }}</td></tr>
+        <tr><th>Employee</th><td>{{ p.employee.employee_name|default:"-" }}</td></tr>
+        <tr><th>Recipient email</th><td>{{ p.recipient_email|default:p.employee.email|default:"-" }}</td></tr>
+        <tr><th>Attachment</th><td>{{ p.filename|default:"-" }} (PDF page {{ p.source_page }})</td></tr>
+        <tr><th>Matching</th><td><span class="badge text-bg-{{ p.matching_status|badge }}">{{ p.get_matching_status_display }}</span>
+            <div class="small text-muted">{{ p.matching_note }}</div></td></tr>
+        <tr><th>Email</th><td><span class="badge text-bg-{{ p.email_status|badge }}">{{ p.get_email_status_display }}</span>
+            {% if p.sent_at %}<span class="small text-muted">{{ p.sent_at|date:"Y-m-d H:i" }}</span>{% endif %}
+            <div class="small text-danger">{{ p.error_message }}</div></td></tr>
+        <tr><th>Approved</th><td>{% if p.approved %}Yes{% else %}No{% endif %}</td></tr>
+      </table>
+    </div>
+
+    <div class="card shadow-sm mb-3"><div class="card-body">
+      {% if can_approve %}
+        <form method="post" action="{% url 'toggle_approval' p.pk %}">{% csrf_token %}
+          <button class="btn {% if p.approved %}btn-outline-secondary{% else %}btn-success{% endif %} w-100">
+            {% if p.approved %}Remove approval{% else %}Approve for sending{% endif %}</button></form>
+      {% else %}<div class="text-muted small">Approval is available for matched, pending payslips only.</div>{% endif %}
+      {% if can_confirm_split %}
+        <form method="post" action="{% url 'confirm_split' p.pk %}" class="mt-2">{% csrf_token %}
+          <button class="btn btn-warning w-100">I checked the preview: the split is correct</button></form>
+      {% endif %}
+      {% if p.needs_manual_split %}
+        <div class="alert alert-danger mt-2 mb-0 small">This page could not be split safely, so it can never be sent.
+          Fix the source PDF and upload it again.</div>
+      {% endif %}
+    </div></div>
+
+    {% if p.email_status == "REVIEW" or p.email_status == "FAILED" %}
+    <div class="card border-warning shadow-sm mb-3"><div class="card-header">Resolve {{ p.get_email_status_display }}</div>
+      <div class="card-body small">
+        <p>Check the Gmail <em>Sent</em> folder for <strong>{{ p.recipient_email }}</strong> first.</p>
+        <form method="post" action="{% url 'resolve_send' p.pk %}" class="d-flex gap-2">{% csrf_token %}
+          <button name="action" value="sent" class="btn btn-sm btn-outline-success">It was sent</button>
+          <button name="action" value="retry" class="btn btn-sm btn-outline-primary">Not sent: retry later</button>
+        </form>
+      </div></div>
+    {% endif %}
+
+    {% if can_test %}
+    <div class="card shadow-sm mb-3"><div class="card-header">Send test email</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'test_send' p.pk %}" class="d-flex gap-2">{% csrf_token %}
+          {{ test_form.recipient }}<button class="btn btn-sm btn-outline-primary">Send test</button></form>
+        <div class="small text-muted mt-1">Goes only to approved test addresses. Does not change this payslip's status.</div>
+      </div></div>
+    {% endif %}
+
+    <div class="card shadow-sm"><div class="card-header">Email log</div>
+      <table class="table table-sm mb-0">
+        {% for l in logs %}<tr><td class="small text-nowrap">{{ l.attempted_at|date:"m-d H:i:s" }}</td>
+          <td>{{ l.get_status_display }}</td><td class="small">{{ l.recipient_email }} {{ l.error_message }}</td></tr>
+        {% empty %}<tr><td class="text-muted">No attempts yet.</td></tr>{% endfor %}
+      </table></div>
+  </div>
+  <div class="col-lg-7">
+    {% if p.file_exists %}
+      <iframe src="{% url 'payslip_pdf' p.pk %}" style="width:100%;height:80vh;border:1px solid #ccc" title="Payslip preview"></iframe>
+    {% else %}<div class="alert alert-danger">PDF file not found in storage.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

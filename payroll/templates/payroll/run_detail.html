@@ -1,0 +1,129 @@
+{% extends "payroll/base.html" %}
+{% load payroll_extras %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">{{ run.label }}
+    <span class="badge text-bg-{{ run.status|badge }} fs-6">{{ run.get_status_display }}</span></h3>
+  <a class="btn btn-outline-success" href="{% url 'export_report' run.pk %}">Download Excel report</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h6>1. Employee Excel</h6>
+    <form method="post" action="{% url 'upload_excel' run.pk %}" enctype="multipart/form-data" class="d-flex gap-2">
+      {% csrf_token %}{{ excel_form.file }}<button class="btn btn-primary">Upload</button></form>
+    <div class="small text-muted mt-1">Columns: Employee ID, Employee Name, Email. Employees missing from this sheet become inactive.</div>
+    {% if run.import_report %}
+      <div class="small mt-2">Last import: {{ run.import_report.created }} new, {{ run.import_report.updated }} updated,
+        {{ run.import_report.deactivated }} deactivated,
+        <span class="text-danger">{{ run.import_report.error_count }} errors</span>,
+        <span class="text-warning">{{ run.import_report.warning_count }} warnings</span>.</div>
+      {% if run.import_report.errors or run.import_report.warnings %}
+      <details class="small mt-1"><summary>Show issues</summary>
+        <ul class="mb-0" style="max-height:200px;overflow:auto">
+          {% for e in run.import_report.errors %}<li class="text-danger">{{ e }}</li>{% endfor %}
+          {% for w in run.import_report.warnings %}<li class="text-warning-emphasis">{{ w }}</li>{% endfor %}
+        </ul></details>{% endif %}
+    {% endif %}
+  </div></div></div>
+
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h6>2. Combined payslip PDF</h6>
+    <form method="post" action="{% url 'upload_pdf' run.pk %}" enctype="multipart/form-data" class="d-flex gap-2">
+      {% csrf_token %}{{ pdf_form.file }}<button class="btn btn-primary">Upload &amp; split</button></form>
+    <div class="small text-muted mt-1">Splitting a large PDF can take a few minutes. Keep this tab open.</div>
+    {% if run.pdf_report %}
+      <div class="small mt-2">{{ run.pdf_report.pages }} pages &rarr; {{ run.pdf_report.payslips }} payslips;
+        <span class="text-danger">{{ run.pdf_report.blocked }} could not be split</span>,
+        <span class="text-warning-emphasis">{{ run.pdf_report.review }} need review</span>.</div>
+    {% endif %}
+  </div></div></div>
+</div>
+
+<div class="card shadow-sm mb-4"><div class="card-body">
+  <h6>3. Matching &amp; approval</h6>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    {% for s in match_summary %}
+      <a class="text-decoration-none" href="?match={{ s.code }}"><span class="badge text-bg-{{ s.code|badge }}">{{ s.label }}: {{ s.count }}</span></a>
+    {% endfor %}
+    <a href="?" class="small ms-2">clear filter</a>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <form method="post" action="{% url 'rematch' run.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Re-run matching</button></form>
+    <form method="post" action="{% url 'approve_matched' run.pk %}"
+          onsubmit="return confirm('Approve all {{ approvable_count }} matched payslips? Review the list first.');">{% csrf_token %}
+      <button class="btn btn-sm btn-success" {% if not approvable_count %}disabled{% endif %}>Approve all matched ({{ approvable_count }})</button></form>
+    <span class="small text-muted">Approved &amp; pending: {{ approved_count }}</span>
+  </div>
+</div></div>
+
+<div class="card shadow-sm mb-4"><div class="card-body">
+  <h6>4. Sending</h6>
+  <div class="small mb-2">
+    Gmail: {% if gmail_connected %}<span class="text-success">connected</span>{% else %}<span class="text-danger">not connected</span>
+      (<a href="{% url 'gmail_status' %}">connect</a>){% endif %}
+    &middot; Sent in last 24h: <strong>{{ sent_24h }}</strong> / {{ daily_limit }}
+    &middot; Eligible now: <strong>{{ eligible_count }}</strong>
+    &middot; Test batch: {% if run.test_passed %}<span class="text-success">confirmed</span>{% else %}<span class="text-warning-emphasis">not confirmed (max {{ test_batch_size }} per batch)</span>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-3 align-items-center">
+    <form method="post" action="{% url 'start_send' run.pk %}" class="d-flex gap-2 align-items-center">{% csrf_token %}
+      {{ batch_form.size }}<button class="btn btn-primary" {% if running %}disabled{% endif %}>Send batch</button></form>
+    {% if running %}
+      <form method="post" action="{% url 'pause_send' run.pk %}">{% csrf_token %}<button class="btn btn-warning">Pause</button></form>
+    {% endif %}
+    {% if not run.test_passed %}
+      <form method="post" action="{% url 'mark_test_passed' run.pk %}"
+            onsubmit="return confirm('Confirm that you checked the test emails and the results?');">{% csrf_token %}
+        <button class="btn btn-outline-secondary">I checked the test results</button></form>
+    {% endif %}
+  </div>
+  <div class="progress mt-3" style="height:18px"><div id="progress-bar" class="progress-bar" style="width:{% if run.batch_target %}{% widthratio run.batch_done run.batch_target 100 %}{% else %}0{% endif %}%"></div></div>
+  <div id="progress-text" class="small text-muted mt-1">{{ run.batch_done }} / {{ run.batch_target }} {{ run.last_message }}</div>
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    {% for s in email_summary %}
+      <a class="text-decoration-none" href="?email={{ s.code }}"><span class="badge text-bg-{{ s.code|badge }}">{{ s.label }}: {{ s.count }}</span></a>
+    {% endfor %}
+  </div>
+</div></div>
+
+<div class="card shadow-sm"><div class="card-header d-flex justify-content-between">
+  <strong>Payslips ({{ page.paginator.count }})</strong>
+  <form class="d-flex gap-2" method="get">
+    <input type="hidden" name="match" value="{{ f_match }}"><input type="hidden" name="email" value="{{ f_email }}">
+    <input name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="ID, name or email">
+    <button class="btn btn-sm btn-outline-primary">Search</button></form></div>
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Page</th><th>ID (PDF)</th><th>Employee</th><th>Email</th><th>Matching</th><th>Approved</th><th>Email status</th><th></th></tr></thead>
+    <tbody>
+    {% for p in page %}
+      <tr><td>{{ p.source_page }}</td><td>{{ p.extracted_employee_id|default:"-" }}</td>
+          <td>{{ p.employee.employee_name|default:"-" }}</td><td class="small">{{ p.employee.email|default:"-" }}</td>
+          <td><span class="badge text-bg-{{ p.matching_status|badge }}" title="{{ p.matching_note }}">{{ p.get_matching_status_display }}</span></td>
+          <td>{% if p.approved %}&#10003;{% endif %}</td>
+          <td><span class="badge text-bg-{{ p.email_status|badge }}" title="{{ p.error_message }}">{{ p.get_email_status_display }}</span></td>
+          <td><a class="btn btn-sm btn-outline-primary" href="{% url 'payslip_detail' p.pk %}">Open</a></td></tr>
+    {% empty %}<tr><td colspan="8" class="text-muted">No payslips.</td></tr>{% endfor %}
+    </tbody></table></div>
+  <div class="card-footer d-flex gap-2">
+    {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.previous_page_number }}&match={{ f_match }}&email={{ f_email }}&q={{ q }}">Prev</a>{% endif %}
+    <span class="small align-self-center">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.next_page_number }}&match={{ f_match }}&email={{ f_email }}&q={{ q }}">Next</a>{% endif %}
+  </div>
+</div>
+
+{% if running %}
+<script>
+async function poll(){
+  try{
+    const r = await fetch("{% url 'progress' run.pk %}"); const d = await r.json();
+    document.getElementById("progress-text").textContent = d.batch_done + " / " + d.batch_target + " " + d.last_message;
+    document.getElementById("progress-bar").style.width = (d.batch_target ? Math.round(100*d.batch_done/d.batch_target) : 0) + "%";
+    if(d.runner_state !== "RUNNING"){ location.reload(); return; }
+  }catch(e){}
+  setTimeout(poll, 3000);
+}
+poll();
+</script>
+{% endif %}
+{% endblock %}

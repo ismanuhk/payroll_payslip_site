@@ -1,0 +1,21 @@
+{% extends "payroll/base.html" %}
+{% block content %}
+<div class="card shadow-sm"><div class="card-body">
+  <h4>Gmail connection</h4>
+  <p>Configured sender: <strong>{{ sender }}</strong></p>
+  {% if connected %}
+    <p class="text-success">Connected{% if email %} as <strong>{{ email }}</strong>{% endif %}.</p>
+    <form method="post" action="{% url 'gmail_disconnect' %}" class="d-inline">{% csrf_token %}
+      <button class="btn btn-outline-danger">Disconnect</button></form>
+    <a class="btn btn-outline-primary" href="{% url 'gmail_connect' %}">Reconnect</a>
+  {% else %}
+    <p class="text-danger">Not connected.</p>
+    <a class="btn btn-primary" href="{% url 'gmail_connect' %}">Connect Gmail</a>
+  {% endif %}
+  <hr>
+  <p class="mb-1">Sent by this system in the last 24 hours: <strong>{{ sent_24h }}</strong> of the {{ limit }} daily limit you configured.</p>
+  <p class="text-muted small mb-0">Gmail enforces its own account-level limits (about 500/day for personal accounts, not guaranteed).
+    Mail you send from Gmail directly also counts but is not visible here. OAuth redirect URI to register in Google Cloud:
+    <code>{{ redirect_uri }}</code></p>
+</div></div>
+{% endblock %}

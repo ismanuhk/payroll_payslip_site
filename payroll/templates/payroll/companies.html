@@ -1,0 +1,25 @@
+{% extends "payroll/base.html" %}
+{% block title %}Companies{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0">Companies</h4>
+  <div class="d-flex gap-2">
+    <a class="btn btn-success" href="/admin/payroll/company/add/">Add company</a>
+    <a class="btn btn-outline-primary" href="/admin/auth/user/add/">Add company login</a>
+    <a class="btn btn-outline-secondary" href="/admin/">Admin panel</a>
+  </div>
+</div>
+<p class="text-muted">Companies and their logins are created in the admin panel. A company login sees only its own company.</p>
+
+<div class="card shadow-sm"><div class="table-responsive"><table class="table mb-0 align-middle">
+  <thead><tr><th>Company</th><th>Gmail sender</th><th>Daily limit</th><th>Logins</th><th>Runs</th><th></th></tr></thead>
+  <tbody>
+  {% for c in companies %}
+    <tr><td>{{ c.name }}{% if c.pk == selected_id %} <span class="badge text-bg-success">selected</span>{% endif %}
+        {% if not c.active %} <span class="badge text-bg-secondary">inactive</span>{% endif %}</td>
+        <td>{{ c.gmail_sender }}</td><td>{{ c.daily_send_limit }}</td><td>{{ c.user_count }}</td><td>{{ c.run_count }}</td>
+        <td>{% if c.active %}<form method="post" action="{% url 'select_company' c.pk %}">{% csrf_token %}
+            <button class="btn btn-sm btn-primary">Open this company</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-muted">No companies yet. Click <strong>Add company</strong>.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

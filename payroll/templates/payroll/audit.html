@@ -1,0 +1,12 @@
+{% extends "payroll/base.html" %}
+{% block content %}
+<div class="card shadow-sm"><div class="card-header fw-bold">Audit log (latest 300)</div>
+<table class="table table-sm mb-0">
+  <thead><tr><th>When</th><th>User</th><th>Action</th><th>Run</th><th>Details</th><th>IP</th></tr></thead>
+  <tbody>{% for e in entries %}
+    <tr><td class="text-nowrap">{{ e.created_at|date:"Y-m-d H:i:s" }}</td><td>{{ e.user|default:"-" }}</td>
+        <td>{{ e.action }}</td><td>{{ e.payroll_run|default:"-" }}</td><td class="small">{{ e.details }}</td>
+        <td>{{ e.ip_address|default:"" }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endblock %}
