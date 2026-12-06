@@ -1,7 +1,7 @@
 import shutil
 import tempfile
 from io import BytesIO
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 try:
     import pymupdf as fitz
@@ -10,6 +10,7 @@ except ImportError:
 import httplib2
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from googleapiclient.errors import HttpError
 from openpyxl import Workbook
@@ -70,6 +71,39 @@ class IdTests(TestCase):
         self.assertEqual(ids_in_text("Employee ID 55"), ["55"])
         self.assertEqual(ids_in_text("Trainee I'D 10005055 Paid Days 24"), ["10005055"])
         self.assertEqual(ids_in_text("Trainee Name ASHWATH Paid Days 24"), [])
+
+
+class EnsureSuperuserCommandTests(TestCase):
+    @patch.dict("os.environ", {
+        "DJANGO_SUPERUSER_USERNAME": "Manu",
+        "DJANGO_SUPERUSER_PASSWORD": "N0tCommon!Value987",
+    })
+    def test_creates_configured_superuser(self):
+        call_command("ensure_superuser")
+        user = get_user_model().objects.get(username="Manu")
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("N0tCommon!Value987"))
+
+    @patch.dict("os.environ", {
+        "DJANGO_SUPERUSER_USERNAME": "Manu",
+        "DJANGO_SUPERUSER_PASSWORD": "N0tCommon!Value987",
+    })
+    def test_updates_existing_user_password(self):
+        user = get_user_model().objects.create_user("Manu", password="old-password-value")
+        call_command("ensure_superuser")
+        user.refresh_from_db()
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("N0tCommon!Value987"))
+
+    @patch.dict("os.environ", {
+        "DJANGO_SUPERUSER_USERNAME": "Manu",
+        "DJANGO_SUPERUSER_PASSWORD": "Manu@1234",
+    })
+    def test_rejects_password_that_violates_project_policy(self):
+        with self.assertRaises(CommandError):
+            call_command("ensure_superuser")
 
     def test_layout_lines_ignore_stream_order(self):
         from .services.layout import find_ids
