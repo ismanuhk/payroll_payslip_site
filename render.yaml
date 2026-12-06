@@ -27,3 +27,7 @@ services:
           property: connectionString
       - key: TRUST_PROXY_SSL_HEADER
         value: "1"
+      - key: GOOGLE_CLIENT_SECRETS_FILE
+        value: /etc/secrets/client_secret.json
+      - key: GOOGLE_REDIRECT_URI
+        value: https://payroll-payslip-demo.onrender.com/gmail/callback/

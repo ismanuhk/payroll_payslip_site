@@ -74,12 +74,12 @@ This is for a demo with synthetic data only. Free Render services sleep when
 idle, their local filesystem is temporary (uploaded/generated PDFs and Gmail
 token files can disappear), and free PostgreSQL databases expire after 30 days.
 Do not upload real employee data or rely on this setup for payroll operations.
-The first successful deployment creates the `payrolladmin` superuser; its
-generated password is in the Render environment settings. Change it after
-logging in.
-The deployment does not connect Gmail by default. To try Gmail, configure the
-OAuth client JSON as a Render secret file, set `GOOGLE_CLIENT_SECRETS_FILE` and
-set `GOOGLE_REDIRECT_URI` to `https://<your-service>.onrender.com/gmail/callback/`.
+The first successful deployment creates the `Manu` superuser; its password
+is configured by `DJANGO_SUPERUSER_PASSWORD` in the Render environment.
+To connect Gmail, add the OAuth client JSON as a Render secret file named
+`client_secret.json`. The Blueprint sets `GOOGLE_CLIENT_SECRETS_FILE` to
+`/etc/secrets/client_secret.json`. Set `GOOGLE_REDIRECT_URI` to
+`https://<your-service>.onrender.com/gmail/callback/`.
 Never commit OAuth credentials; expect to reconnect Gmail if the service restarts.
 
 ## Google Cloud / Gmail setup (sender: ismanuhk@gmail.com)
